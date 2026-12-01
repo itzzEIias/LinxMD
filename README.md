@@ -27,6 +27,7 @@ LinxMD is a Node.js WhatsApp bot powered by [Baileys](https://github.com/Whiskey
 git clone https://github.com/itzzEIias/LinxMD.git
 cd LinxMD
 npm install
+npm start
 ```
 
 Install `yt-dlp` using your operating system's package manager or Python:
