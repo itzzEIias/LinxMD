@@ -77,6 +77,8 @@ A QR code will appear in the terminal. Open WhatsApp on your phone, then use **L
 
 After the first successful connection, a status message is sent to the connected account. Restarting the bot should reuse the saved authentication state instead of requiring another QR scan.
 
+If it is stuck at connecting just restart whatsapp and youll be good!
+
 ## Usage
 
 Send commands to a chat or group using the `.` prefix.
