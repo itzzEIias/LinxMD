@@ -50,33 +50,33 @@ async function start() {
   // Use temporary directories and discover yt-dlp's actual output extension rather than
   // assuming a fixed .mp3/.mp4 filename. Retry transient extractor/network failures.
   const helper = `
-async function downloadMediaWithYtDlp(url, kind) {
-  let parsed;
-  try { parsed = new URL(url); } catch { throw new Error("Please provide a valid http(s) media URL."); }
-  if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only http(s) media URLs are supported.");
+ async function downloadMediaWithYtDlp(url, kind) {
+   let parsed;
+   try { parsed = new URL(url); } catch { throw new Error("Please provide a valid http(s) media URL."); }
+   if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only http(s) media URLs are supported.");
 
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "linxmd-media-"));
-  const outputTemplate = path.join(tempDir, "%(title).80B-%(id)s.%(ext)s");
-  const args = ["--no-playlist", "--retries", "3", "--extractor-retries", "3", "--fragment-retries", "3", "--retry-sleep", "http:2", "--max-filesize", "35M", "-o", outputTemplate];
-  if (kind === "audio") args.push("-x", "--audio-format", "mp3");
-  else args.push("-f", "best[ext=mp4]/best");
-  args.push(url);
+   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "linxmd-media-"));
+   const outputTemplate = path.join(tempDir, "%(title).80B-%(id)s.%(ext)s");
+   const args = ["--no-playlist", "--retries", "3", "--extractor-retries", "3", "--fragment-retries", "3", "--retry-sleep", "http:2", "--max-filesize", "35M", "-o", outputTemplate];
+   if (kind === "audio") args.push("-x", "--audio-format", "mp3");
+   else args.push("-f", "best[ext=mp4]/best");
+   args.push(url);
 
-  try {
-    await execFile("yt-dlp", args, { timeout: 180000, maxBuffer: 8 * 1024 * 1024, windowsHide: true });
-    const files = fs.readdirSync(tempDir)
-      .map((name) => path.join(tempDir, name))
-      .filter((file) => fs.statSync(file).isFile());
-    if (!files.length) throw new Error("yt-dlp completed without producing a media file.");
-    const filePath = files.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
-    return { buffer: fs.readFileSync(filePath), filePath, tempDir, mimeType: kind === "audio" ? "audio/mpeg" : "video/mp4" };
-  } catch (error) {
-    fs.rmSync(tempDir, { recursive: true, force: true });
-    const detail = String(error.stderr || error.message || "download failed").trim();
-    throw new Error(`Media download failed: ${detail.slice(-900)}`);
-  }
-}
-`;
+   try {
+     await execFile("yt-dlp", args, { timeout: 180000, maxBuffer: 8 * 1024 * 1024, windowsHide: true });
+     const files = fs.readdirSync(tempDir)
+       .map((name) => path.join(tempDir, name))
+       .filter((file) => fs.statSync(file).isFile());
+     if (!files.length) throw new Error("yt-dlp completed without producing a media file.");
+     const filePath = files.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+     return { buffer: fs.readFileSync(filePath), filePath, tempDir, mimeType: kind === "audio" ? "audio/mpeg" : "video/mp4" };
+   } catch (error) {
+     fs.rmSync(tempDir, { recursive: true, force: true });
+     const detail = String(error.stderr || error.message || "download failed").trim();
+     throw new Error("Media download failed: " + detail.slice(-900));
+   }
+ }
+ `;
   const startBotMarker = "async function startBot() {";
   const startBotAt = source.indexOf(startBotMarker);
   if (startBotAt < 0) throw new Error("Could not add media downloader helper: startBot was not found.");
@@ -100,7 +100,7 @@ async function downloadMediaWithYtDlp(url, kind) {
     title = result.title || title;
   }
   const media = await downloadMediaWithYtDlp(mediaUrl, "audio");
-  try { await sock.sendMessage(sender, { audio: media.buffer, mimetype: media.mimeType, fileName: title.replace(/[\\\\/:*?"<>|]/g, "_") + ".mp3" }); }
+  try { await sock.sendMessage(sender, { audio: media.buffer, mimetype: media.mimeType, fileName: title.replace(/[\\/:*?"<>|]/g, "_") + ".mp3" }); }
   finally { fs.rmSync(media.tempDir, { recursive: true, force: true }); }
 }`, ".play/.song/.ytmp3");
 
