@@ -4,8 +4,8 @@
   "description": "This is a simple and powerful WhatsApp bot built using the [Baileys](https://github.com/WhiskeySockets/Baileys) library, an unofficial WhatsApp Web API for Node.js. It allows you to automate replies, handle user messages, and create intelligent bot logic.",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "dev": "nodemon index.js",
+    "start": "node start-v7.js",
+    "dev": "nodemon start-v7.js",
     "test": "node --test"
   },
   "keywords": [
@@ -18,11 +18,11 @@
   "author": "nexoscreator",
   "license": "MIT",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
-    "@whiskeysockets/baileys": "6.7.18",
+    "@whiskeysockets/baileys": "7.0.0",
     "axios": "^1.21.1",
     "js-yaml": "^5.5.0",
     "pino": "^9.7.0",
