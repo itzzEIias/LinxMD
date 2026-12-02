@@ -29,7 +29,8 @@ async function start() {
   const prefixConstant = 'const PREFIX = ".";';
   const nameConstant = 'const BOT_NAME = "LinxMD";';
   const pluginDispatch = 'await commands.get(command).execute(sock, msg, args, { sender, isGroup, isOwner, PREFIX, BOT_NAME, query });';
-  if (![imageConstant, menuSend, prefixConstant, nameConstant, pluginDispatch].every((part) => source.includes(part))) {
+  const legacyPluginMenu = '(customList ? "\\n\\n🧩 *CUSTOM PLUGINS*\\n" + customList : "");';
+  if (![imageConstant, menuSend, prefixConstant, nameConstant, pluginDispatch, legacyPluginMenu].every((part) => source.includes(part))) {
     throw new Error("Could not apply startup patches: index.js did not match expected source.");
   }
   source = source
@@ -37,7 +38,23 @@ async function start() {
     .replace(menuSend, 'await sock.sendMessage(sender, { image: fs.readFileSync(LUFFY_IMG), caption: menuCaption });')
     .replace(prefixConstant, 'const runtimeSettings = require("./settings-store");\nlet PREFIX = runtimeSettings.get().prefix;')
     .replace(nameConstant, 'let BOT_NAME = runtimeSettings.get().name;')
-    .replace(pluginDispatch, 'await commands.get(command).execute(sock, msg, args, { sender, isGroup, isOwner, PREFIX, BOT_NAME, query, runtimeSettings, setPrefix: (value) => { PREFIX = value; }, setBotName: (value) => { BOT_NAME = value; }, downloadMediaMessage });');
+    .replace(pluginDispatch, 'await commands.get(command).execute(sock, msg, args, { sender, isGroup, isOwner, PREFIX, BOT_NAME, query, runtimeSettings, setPrefix: (value) => { PREFIX = value; }, setBotName: (value) => { BOT_NAME = value; }, downloadMediaMessage });')
+    .replace(legacyPluginMenu, `(() => {
+  const plugins = Array.from(new Set(commands.values()));
+  const categories = [
+    { title: "🖼️ MEDIA & STICKERS", names: ["img", "saudio"] },
+    { title: "⚙️ BOT SETTINGS", names: ["settings"] },
+    { title: "🧰 UTILITIES", names: ["help", "ping", "poll", "time"] }
+  ];
+  const sections = categories.map(({ title, names }) => {
+    const entries = plugins.filter((plugin) => names.includes(plugin.name.toLowerCase()));
+    return entries.length ? title + "\\n" + entries.map((plugin) => "• *." + plugin.name + "* — " + (plugin.description || "")).join("\\n") : "";
+  }).filter(Boolean);
+  const categorizedNames = new Set(categories.flatMap((category) => category.names));
+  const others = plugins.filter((plugin) => !categorizedNames.has(plugin.name.toLowerCase()));
+  if (others.length) sections.push("🧩 OTHER PLUGINS\\n" + others.map((plugin) => "• *." + plugin.name + "* — " + (plugin.description || "")).join("\\n"));
+  return sections.length ? "\\n\\n" + sections.join("\\n\\n") : "";
+})()`);
 
   // View-once media intentionally cannot be downloaded from a reply quote: WhatsApp
   // omits the original media keys/path. Keep .vv/.vv2 safe and make the limitation clear.
@@ -61,19 +78,15 @@ async function start() {
    let parsed;
    try { parsed = new URL(url); } catch { throw new Error("Please provide a valid http(s) media URL."); }
    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only http(s) media URLs are supported.");
-
    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "linxmd-media-"));
    const outputTemplate = path.join(tempDir, "%(title).80B-%(id)s.%(ext)s");
    const args = ["--no-playlist", "--retries", "3", "--extractor-retries", "3", "--fragment-retries", "3", "--retry-sleep", "http:2", "--max-filesize", "35M", "-o", outputTemplate];
    if (kind === "audio") args.push("-x", "--audio-format", "mp3");
    else args.push("-f", "best[ext=mp4]/best");
    args.push(url);
-
    try {
      await execFile("yt-dlp", args, { timeout: 180000, maxBuffer: 8 * 1024 * 1024, windowsHide: true });
-     const files = fs.readdirSync(tempDir)
-       .map((name) => path.join(tempDir, name))
-       .filter((file) => fs.statSync(file).isFile());
+     const files = fs.readdirSync(tempDir).map((name) => path.join(tempDir, name)).filter((file) => fs.statSync(file).isFile());
      if (!files.length) throw new Error("yt-dlp completed without producing a media file.");
      const filePath = files.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
      return { buffer: fs.readFileSync(filePath), filePath, tempDir, mimeType: kind === "audio" ? "audio/mpeg" : "video/mp4" };
@@ -93,7 +106,6 @@ async function start() {
   const videoStart = 'else if (["video", "yt", "ytmp4"].includes(command)) {';
   const socialStart = 'else if (["tiktok", "tt", "ig", "insta", "instagram", "fb", "facebook", "dl", "download"].includes(command)) {';
   const lyricsStart = 'else if (command === "lyrics") {';
-
   source = replaceBetween(source, playStart, videoStart, `else if (["play", "song", "music", "ytmp3"].includes(command)) {
   if (!query) return await sock.sendMessage(sender, { text: "🏴‍☠️ Usage: ." + command + " <song or URL>" });
   await sock.sendMessage(sender, { text: "🏴‍☠️ Searching & downloading audio... 🎵" });
@@ -110,7 +122,6 @@ async function start() {
   try { await sock.sendMessage(sender, { audio: media.buffer, mimetype: media.mimeType, fileName: title.replace(/[\\/:*?"<>|]/g, "_") + ".mp3" }); }
   finally { fs.rmSync(media.tempDir, { recursive: true, force: true }); }
 }`, ".play/.song/.ytmp3");
-
   source = replaceBetween(source, videoStart, socialStart, `else if (["video", "yt", "ytmp4"].includes(command)) {
   if (!query) return await sock.sendMessage(sender, { text: "🏴‍☠️ Usage: ." + command + " <search or URL>" });
   await sock.sendMessage(sender, { text: "🏴‍☠️ Searching & downloading video... 🎬" });
@@ -127,7 +138,6 @@ async function start() {
   try { await sock.sendMessage(sender, { video: media.buffer, caption: "🏴‍☠️ " + title }); }
   finally { fs.rmSync(media.tempDir, { recursive: true, force: true }); }
 }`, ".video/.ytmp4");
-
   source = replaceBetween(source, socialStart, lyricsStart, `else if (["tiktok", "tt", "ig", "insta", "instagram", "fb", "facebook", "dl", "download"].includes(command)) {
   if (!query) return await sock.sendMessage(sender, { text: "🏴‍☠️ Usage: ." + command + " <media URL>" });
   let mediaUrl;
