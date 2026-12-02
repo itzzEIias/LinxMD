@@ -26,11 +26,18 @@ async function start() {
   let source = fs.readFileSync(indexPath, "utf8");
   const imageConstant = 'const LUFFY_IMG = "https://alphacoders.com";';
   const menuSend = 'await sock.sendMessage(sender, { image: { url: LUFFY_IMG }, caption: menuCaption });';
-  if (!source.includes(imageConstant) || !source.includes(menuSend)) {
-    throw new Error("Could not apply local menu image patch: index.js did not match expected source.");
+  const prefixConstant = 'const PREFIX = ".";';
+  const nameConstant = 'const BOT_NAME = "LinxMD";';
+  const pluginDispatch = 'await commands.get(command).execute(sock, msg, args, { sender, isGroup, isOwner, PREFIX, BOT_NAME, query });';
+  if (![imageConstant, menuSend, prefixConstant, nameConstant, pluginDispatch].every((part) => source.includes(part))) {
+    throw new Error("Could not apply startup patches: index.js did not match expected source.");
   }
-  source = source.replace(imageConstant, 'const LUFFY_IMG = path.join(__dirname, "menu_picture.jpg");')
-    .replace(menuSend, 'await sock.sendMessage(sender, { image: fs.readFileSync(LUFFY_IMG), caption: menuCaption });');
+  source = source
+    .replace(imageConstant, 'const LUFFY_IMG = path.join(__dirname, "menu_picture.jpg");')
+    .replace(menuSend, 'await sock.sendMessage(sender, { image: fs.readFileSync(LUFFY_IMG), caption: menuCaption });')
+    .replace(prefixConstant, 'const runtimeSettings = require("./settings-store");\nlet PREFIX = runtimeSettings.get().prefix;')
+    .replace(nameConstant, 'let BOT_NAME = runtimeSettings.get().name;')
+    .replace(pluginDispatch, 'await commands.get(command).execute(sock, msg, args, { sender, isGroup, isOwner, PREFIX, BOT_NAME, query, runtimeSettings, setPrefix: (value) => { PREFIX = value; }, setBotName: (value) => { BOT_NAME = value; }, downloadMediaMessage });');
 
   // View-once media intentionally cannot be downloaded from a reply quote: WhatsApp
   // omits the original media keys/path. Keep .vv/.vv2 safe and make the limitation clear.
