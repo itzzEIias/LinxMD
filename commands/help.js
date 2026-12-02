@@ -6,7 +6,7 @@
 const config = require("./../utils");
 const prefix = config.bot?.prefix || "!";
 const helpText = `
-Available commands:
+Some commands:
 ${prefix}hi    - Say hello
 ${prefix}time  - Show current time
 ${prefix}image - Send an image
