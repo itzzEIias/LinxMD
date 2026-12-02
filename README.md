@@ -72,6 +72,13 @@ For development with automatic restarts:
 ```bash
 npm run dev
 ```
+For pm2 mode run:
+
+```bash
+npm install
+npm run start:pm2
+npm run logs:pm2
+```
 
 A QR code will appear in the terminal. Open WhatsApp on your phone, then use **Linked devices > Link a device** and scan the code.
 
